@@ -126,29 +126,29 @@ kotlin {
             }
         }
 
-        val iosMain by creating {
-            dependsOn(commonMain)
+        val iosMain = create("iosMain") {
+            dependsOn(commonMain.get())
             dependencies {
                 implementation(libs.ktor.darwin)
                 implementation(libs.sqldelight.native.driver)
             }
         }
 
-        val iosTest by creating {
-            dependsOn(commonTest)
+        val iosTest = create("iosTest") {
+            dependsOn(commonTest.get())
         }
 
         listOf(
             iosArm64Main,
             iosSimulatorArm64Main,
             iosX64Main
-        ).forEach { it.dependsOn(iosMain) }
+        ).forEach { it.get().dependsOn(iosMain) }
 
         listOf(
             iosArm64Test,
             iosSimulatorArm64Test,
             iosX64Test
-        ).forEach { it.dependsOn(iosTest) }
+        ).forEach { it.get().dependsOn(iosTest) }
 
         commonTest {
             dependencies {
