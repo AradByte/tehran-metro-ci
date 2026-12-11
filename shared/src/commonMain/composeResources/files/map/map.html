@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
+    <link rel="stylesheet" href="leaflet.css"/>
+    <style>
+        html, body, #map {
+            height: 100%;
+            width: 100%;
+            margin: 0;
+            padding: 0;
+            background: #e9e5dc;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        .leaflet-container {
+            background: #e9e5dc;
+            outline: none;
+        }
+
+        .station-pin {
+            background: transparent;
+            border: none;
+        }
+
+        .leaflet-popup-content-wrapper {
+            border: 2px solid #000;
+            border-radius: 16px;
+            box-shadow: none;
+            padding: 2px;
+        }
+
+        .leaflet-popup-content {
+            margin: 6px 14px 8px 14px;
+            line-height: 1.3;
+        }
+
+        .leaflet-popup-tip {
+            border-left: 1px solid #000;
+            border-bottom: 1px solid #000;
+        }
+
+        .station-popup {
+            direction: rtl;
+            text-align: center;
+            font-family: -apple-system, "Vazirmatn", "Helvetica Neue", Arial, sans-serif;
+            color: #000;
+        }
+
+        .station-name {
+            font-size: 15px;
+            font-weight: 700;
+        }
+
+        .station-lines {
+            margin-top: 2px;
+            font-size: 11px;
+            color: #787878;
+        }
+
+        .center-pin {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            z-index: 1000;
+            transform: translate(-50%, -100%);
+            -webkit-transform: translate(-50%, -100%);
+            pointer-events: none;
+            display: none;
+            filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+        }
+    </style>
+</head>
+<body>
+<div id="map"></div>
+<svg id="center-pin" class="center-pin" width="34" height="34" viewBox="0 0 960 960"
+     xmlns="http://www.w3.org/2000/svg">
+    <path fill="#F44336" fill-rule="evenodd"
+          d="M480,853Q466,853 452,848Q438,843 427,833Q362,773 312,716Q262,659 228.5,605.5Q195,552 177.5,502.5Q160,453 160,408Q160,258 256.5,169Q353,80 480,80Q607,80 703.5,169Q800,258 800,408Q800,453 782.5,502.5Q765,552 731.5,605.5Q698,659 648,716Q598,773 533,833Q522,843 508,848Q494,853 480,853ZM480,480Q513,480 536.5,456.5Q560,433 560,400Q560,367 536.5,343.5Q513,320 480,320Q447,320 423.5,343.5Q400,367 400,400Q400,433 423.5,456.5Q447,480 480,480Z"/>
+</svg>
+<script src="leaflet.js"></script>
+<script>
+    (function () {
+        "use strict";
+
+        var TEHRAN_CENTER = [35.6892, 51.3890];
+        var TEHRAN_ZOOM = 14;
+
+        var LINE_COLORS = {
+            1: "#D3443F",
+            2: "#2D69A8",
+            3: "#4EABCD",
+            4: "#F0A634",
+            5: "#49977C",
+            6: "#E8629F",
+            7: "#994CA1"
+        };
+
+        var map = L.map("map", {
+            zoomControl: false,
+            attributionControl: false,
+            preferCanvas: true,
+            zoomSnap: 0.5,
+            minZoom: 10,
+            maxZoom: 19
+        }).setView(TEHRAN_CENTER, TEHRAN_ZOOM);
+
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            detectRetina: false
+        }).addTo(map);
+
+        var markerLayer = L.layerGroup().addTo(map);
+        var gradientSeq = 0;
+
+        function post(payload) {
+            if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.map) {
+                window.webkit.messageHandlers.map.postMessage(payload);
+            }
+        }
+
+        function reportCenter() {
+            var center = map.getCenter();
+            post({type: "center", lat: center.lat, lng: center.lng});
+        }
+
+        function toFarsiNumber(value) {
+            var digits = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+            return String(value).replace(/[0-9]/g, function (digit) {
+                return digits[Number(digit)];
+            });
+        }
+
+        function escapeHtml(value) {
+            return String(value == null ? "" : value)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function lineColors(lines) {
+            var colors = [];
+            (lines || []).forEach(function (line) {
+                var color = LINE_COLORS[line];
+                if (color && colors.indexOf(color) === -1) {
+                    colors.push(color);
+                }
+            });
+            return colors;
+        }
+
+        // Mirrors StationMarkerDrawable on Android: solid for one line, a hard
+        // left/right split for two lines, and a gradient for more than two.
+        function pinSvg(lines) {
+            var colors = lineColors(lines);
+            var defs = "";
+            var fill = "#808080";
+
+            if (colors.length === 1) {
+                fill = colors[0];
+            } else if (colors.length === 2) {
+                var twoId = "pin-grad-" + (++gradientSeq);
+                defs = '<defs><linearGradient id="' + twoId + '" x1="0" y1="0" x2="1" y2="0">' +
+                    '<stop offset="0" stop-color="' + colors[0] + '"/>' +
+                    '<stop offset="0.5" stop-color="' + colors[0] + '"/>' +
+                    '<stop offset="0.5" stop-color="' + colors[1] + '"/>' +
+                    '<stop offset="1" stop-color="' + colors[1] + '"/>' +
+                    '</linearGradient></defs>';
+                fill = "url(#" + twoId + ")";
+            } else if (colors.length > 2) {
+                var multiId = "pin-grad-" + (++gradientSeq);
+                defs = '<defs><linearGradient id="' + multiId + '" x1="0" y1="0" x2="1" y2="0">' +
+                    '<stop offset="0" stop-color="' + colors[0] + '"/>' +
+                    '<stop offset="1" stop-color="' + colors[colors.length - 1] + '"/>' +
+                    '</linearGradient></defs>';
+                fill = "url(#" + multiId + ")";
+            }
+
+            return '<svg width="26" height="32" viewBox="0 0 31 39" xmlns="http://www.w3.org/2000/svg">' +
+                defs +
+                '<path d="M15.5 1.5C7.8 1.5 1.5 7.8 1.5 15.5c0 10.2 14 22 14 22s14-11.8 14-22C29.5 7.8 23.2 1.5 15.5 1.5z" ' +
+                'fill="' + fill + '" stroke="#000000" stroke-width="3" stroke-linejoin="round"/>' +
+                "</svg>";
+        }
+
+        function linesLabel(lines) {
+            if (!lines || lines.length === 0) {
+                return "";
+            }
+            var numbers = lines.map(toFarsiNumber);
+            if (numbers.length === 1) {
+                return "خط " + numbers[0];
+            }
+            if (numbers.length === 2) {
+                return "خط " + numbers[0] + " و " + numbers[1];
+            }
+            var last = numbers[numbers.length - 1];
+            return "خط " + numbers.slice(0, -1).join("، ") + " و " + last;
+        }
+
+        function popupHtml(station) {
+            var label = linesLabel(station.lines);
+            return '<div class="station-popup">' +
+                '<div class="station-name">' + escapeHtml(station.fa) + "</div>" +
+                (label ? '<div class="station-lines">' + escapeHtml(label) + "</div>" : "") +
+                "</div>";
+        }
+
+        window.tehroMap = {
+            setStations: function (stations) {
+                markerLayer.clearLayers();
+                (stations || []).forEach(function (station) {
+                    if (typeof station.lat !== "number" || typeof station.lon !== "number") {
+                        return;
+                    }
+                    var marker = L.marker([station.lat, station.lon], {
+                        icon: L.divIcon({
+                            className: "station-pin",
+                            html: pinSvg(station.lines),
+                            iconSize: [26, 32],
+                            iconAnchor: [13, 32],
+                            popupAnchor: [0, -30]
+                        }),
+                        title: station.en,
+                        alt: station.en,
+                        keyboard: false,
+                        riseOnHover: true
+                    });
+                    marker.bindPopup(popupHtml(station), {
+                        closeButton: false,
+                        autoPan: true,
+                        maxWidth: 220
+                    });
+                    markerLayer.addLayer(marker);
+                });
+            },
+            setCenterPin: function (visible) {
+                var pin = document.getElementById("center-pin");
+                if (pin) {
+                    pin.style.display = visible ? "block" : "none";
+                }
+            },
+            moveTo: function (lat, lon, zoom) {
+                if (typeof lat !== "number" || typeof lon !== "number") {
+                    return;
+                }
+                map.setView([lat, lon], typeof zoom === "number" ? zoom : map.getZoom(), {
+                    animate: true
+                });
+            }
+        };
+
+        map.on("moveend", reportCenter);
+        map.on("zoomend", reportCenter);
+
+        // The WKWebView starts at zero size and is resized by Compose after its
+        // first layout pass, so Leaflet must be told about every size change.
+        function refreshSize() {
+            map.invalidateSize({animate: false, pan: false});
+        }
+
+        if (typeof ResizeObserver !== "undefined") {
+            var resizeFrame = 0;
+            var observer = new ResizeObserver(function () {
+                if (resizeFrame) {
+                    cancelAnimationFrame(resizeFrame);
+                }
+                resizeFrame = requestAnimationFrame(refreshSize);
+            });
+            observer.observe(document.getElementById("map"));
+        }
+        window.addEventListener("resize", refreshSize);
+        window.addEventListener("load", refreshSize);
+
+        refreshSize();
+        reportCenter();
+        post({type: "ready"});
+    })();
+</script>
+</body>
+</html>

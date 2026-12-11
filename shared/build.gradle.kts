@@ -45,7 +45,8 @@ kotlin {
 
     listOf(
         iosArm64(),
-        iosSimulatorArm64()
+        iosSimulatorArm64(),
+        iosX64()
     ).forEach { iosTarget ->
         iosTarget.binaries.framework {
             baseName = "shared"
@@ -124,6 +125,30 @@ kotlin {
                 implementation(libs.kotlinx.browser)
             }
         }
+
+        val iosMain by creating {
+            dependsOn(commonMain)
+            dependencies {
+                implementation(libs.ktor.darwin)
+                implementation(libs.sqldelight.native.driver)
+            }
+        }
+
+        val iosTest by creating {
+            dependsOn(commonTest)
+        }
+
+        listOf(
+            iosArm64Main,
+            iosSimulatorArm64Main,
+            iosX64Main
+        ).forEach { it.dependsOn(iosMain) }
+
+        listOf(
+            iosArm64Test,
+            iosSimulatorArm64Test,
+            iosX64Test
+        ).forEach { it.dependsOn(iosTest) }
 
         commonTest {
             dependencies {

@@ -20,3 +20,9 @@ fastlane/screenshots/
 .kotlin/
 .idea/
 .idea/inspectionProfiles/
+
+# Xcode / iOS
+iosApp/build/
+**/xcuserdata/
+*.xcuserstate
+DerivedData/
