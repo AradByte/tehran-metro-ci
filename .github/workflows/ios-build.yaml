@@ -67,6 +67,51 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
+      # Koin startup, SQLDelight schema creation, Compose initialisation and the
+      # bundled resource lookups only run at launch, so a successful link proves
+      # nothing about them. Boot a simulator and make the app prove it survives.
+      - name: Smoke test on simulator
+        run: |
+          set -euo pipefail
+
+          DEVICE=$(xcrun simctl list devices available --json | python3 -c "
+          import json, sys
+          devices = json.load(sys.stdin)['devices']
+          for runtime in sorted(devices, reverse=True):
+              if 'iOS' not in runtime:
+                  continue
+              for device in devices[runtime]:
+                  if device['isAvailable'] and device['name'].startswith('iPhone'):
+                      print(device['udid'])
+                      raise SystemExit(0)
+          raise SystemExit('No available iPhone simulator found')
+          ")
+          echo "Simulator: $DEVICE"
+
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl status_bar "$DEVICE" override \
+            --time 9:41 --batteryState charged --batteryLevel 100 || true
+
+          APP="$RUNNER_TEMP/ios-derived-data/Build/Products/Debug-iphonesimulator/Tehran Metro.app"
+          xcrun simctl install "$DEVICE" "$APP"
+          xcrun simctl launch "$DEVICE" com.ma.tehro
+
+          # Enough time for Koin + SQLite + Compose first frame, and for any
+          # launch-time crash report to be written.
+          sleep 25
+
+          if ! xcrun simctl spawn "$DEVICE" launchctl list 2>/dev/null | grep "com.ma.tehro" > /dev/null; then
+            echo "::error::Tehran Metro exited within 25s of launch"
+            xcrun simctl spawn "$DEVICE" log show --last 3m --style compact \
+              --predicate 'process == "Tehran Metro"' | tail -n 120 || true
+            xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/smoke-failure.png" || true
+            exit 1
+          fi
+
+          xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/smoke-launch.png"
+          echo "App is still running 25s after launch"
+
       - name: Build release app for simulator
         env:
           BALE_BOT_TOKEN: ${{ secrets.BALE_BOT_TOKEN }}
@@ -81,6 +126,15 @@ jobs:
             ARCHS=arm64 \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Upload smoke test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-smoke-screenshots
+          path: ${{ runner.temp }}/smoke-*.png
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload simulator app
         uses: actions/upload-artifact@v4
