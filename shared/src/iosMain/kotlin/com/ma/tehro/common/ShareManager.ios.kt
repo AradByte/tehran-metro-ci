@@ -6,8 +6,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.uikit.LocalUIViewController
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.useContents
+import platform.CoreGraphics.CGRectMake
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIViewController
+import platform.UIKit.popoverPresentationController
 
 actual class ShareManager(
     private val viewController: UIViewController
@@ -21,7 +24,15 @@ actual class ShareManager(
         viewController.view?.let { view ->
             activityViewController.popoverPresentationController?.let { popover ->
                 popover.sourceView = view
-                popover.sourceRect = view.bounds
+                popover.sourceRect = view.bounds.useContents {
+                    CGRectMake(
+                        x = origin.x + size.width / 2.0,
+                        y = origin.y + size.height / 2.0,
+                        width = 0.0,
+                        height = 0.0
+                    )
+                }
+                popover.permittedArrowDirections = 0uL
             }
         }
 
