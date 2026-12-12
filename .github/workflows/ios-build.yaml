@@ -95,22 +95,45 @@ jobs:
 
           APP="$RUNNER_TEMP/ios-derived-data/Build/Products/Debug-iphonesimulator/Tehran Metro.app"
           xcrun simctl install "$DEVICE" "$APP"
+
+          assert_alive() {
+            local waited="$1"
+            local stage="$2"
+            if ! xcrun simctl spawn "$DEVICE" launchctl list 2>/dev/null | grep "com.ma.tehro" > /dev/null; then
+              echo "::error::Tehran Metro exited within ${waited}s of $stage"
+              xcrun simctl spawn "$DEVICE" log show --last 3m --style compact \
+                --predicate 'process == "Tehran Metro"' | tail -n 120 || true
+              xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/smoke-failure-$stage.png" || true
+              exit 1
+            fi
+          }
+
+          # First launch: Koin start, fresh SQLite schema creation, Compose frame.
           xcrun simctl launch "$DEVICE" com.ma.tehro
-
-          # Enough time for Koin + SQLite + Compose first frame, and for any
-          # launch-time crash report to be written.
           sleep 25
+          assert_alive 25 launch
+          xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/smoke-launch.png"
 
-          if ! xcrun simctl spawn "$DEVICE" launchctl list 2>/dev/null | grep "com.ma.tehro" > /dev/null; then
-            echo "::error::Tehran Metro exited within 25s of launch"
-            xcrun simctl spawn "$DEVICE" log show --last 3m --style compact \
-              --predicate 'process == "Tehran Metro"' | tail -n 120 || true
-            xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/smoke-failure.png" || true
-            exit 1
+          # SQLDelight creates its driver lazily when the first screen needs the
+          # database, so this is evidence rather than a hard requirement.
+          DATA=$(xcrun simctl get_app_container "$DEVICE" com.ma.tehro data)
+          if find "$DATA" -name 'tehro.db*' | grep . > /dev/null; then
+            echo "Database created:"
+            find "$DATA" -name 'tehro.db*' -exec ls -l {} \;
+          else
+            echo "::warning::No tehro.db after launch; the driver was never opened"
+            find "$DATA" -maxdepth 4 -type d | head -n 40 || true
           fi
 
-          xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/smoke-launch.png"
-          echo "App is still running 25s after launch"
+          # Second launch: an existing database goes through schema validation
+          # and WAL recovery instead of creation, which is a different code path.
+          xcrun simctl terminate "$DEVICE" com.ma.tehro
+          xcrun simctl launch "$DEVICE" com.ma.tehro
+          sleep 15
+          assert_alive 15 relaunch
+          xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/smoke-relaunch.png"
+
+          echo "App survived launch and relaunch"
 
       - name: Build release app for simulator
         env:

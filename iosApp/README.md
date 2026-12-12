@@ -127,8 +127,17 @@ requests, and manual dispatches. It:
 
 1. Selects Xcode 26.4.1 and caches the Kotlin/Native toolchain.
 2. Runs `:shared:iosSimulatorArm64Test`.
-3. Builds the app for the simulator in Debug and Release with code signing off.
-4. Uploads the Release simulator `.app` as an artifact (14 days).
+3. Builds the app for the simulator in Debug with code signing off.
+4. Boots an iPhone simulator, installs the Debug app, launches it, fails if the
+   process is gone after 25 s, then relaunches it to exercise opening an existing
+   database. Screenshots go to the `ios-smoke-screenshots` artifact.
+5. Builds the app for the simulator in Release.
+6. Uploads the Release simulator `.app` as an artifact (14 days).
+
+The smoke test proves Koin starts, the SQLDelight schema builds, Compose renders,
+and the bundled `compose-resources` resolve — the parts a link-only build cannot
+check. It cannot reach the map, share sheet, or settings screens; those still need
+the manual pass below.
 
 No TestFlight/App Store upload is configured yet. For a release build, switch
 Release code signing to a distribution profile and archive in Xcode (`Product >
@@ -153,10 +162,12 @@ the app bundle by `embedAndSignAppleFrameworkForXcode`.
 
 ## Manual verification
 
-The following needs a macOS/simulator (or device) run:
+CI proves startup, relaunch, Compose rendering, and resource loading (see above).
+The rest still needs a macOS/simulator (or device) pass:
 
-- App launches, Koin starts once, and the navigation graph renders without crashing.
-- First launch creates `tehro.db`; search/history data survives a relaunch.
+- Navigation across the drawer, line details, station list, routing, podcast, and
+  more screens does not crash, and back always returns to the previous screen.
+- Search history and favourites survive a relaunch; CI only proves the database opens.
 - Settings changes (theme, language, line visibility) persist across relaunches.
 - "Find my location" asks for When-In-Use permission, then centers the map at zoom
   15 with the red center pin.
