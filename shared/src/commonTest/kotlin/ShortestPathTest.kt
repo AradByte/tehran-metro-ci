@@ -58,7 +58,8 @@ class ShortestPathTest {
 
         val transfers = result.filterIsInstance<PathStep.Transfer>()
         assertEquals(1, transfers.size)
-        assertTrue(transfers[0].en.contains("Line 1"))
+        assertEquals(1, transfers[0].line)
+        assertEquals("Kahrizak", transfers[0].destination.en)
     }
 
     @Test
@@ -70,8 +71,8 @@ class ShortestPathTest {
 
         val transfers = result.filterIsInstance<PathStep.Transfer>()
         assertEquals(2, transfers.size)
-        assertTrue(transfers[0].en.contains("Line 1"))
-        assertTrue(transfers[1].en.contains("Line 2"))
+        assertEquals(1, transfers[0].line)
+        assertEquals(2, transfers[1].line)
     }
 
     @Test
@@ -111,7 +112,8 @@ class ShortestPathTest {
         val result = repository.findShortestPath("A", "X")
 
         val firstTransfer = result.filterIsInstance<PathStep.Transfer>().first()
-        assertTrue(firstTransfer.en.contains("Line 1"))
+        assertEquals(1, firstTransfer.line)
+        assertEquals("Kahrizak", firstTransfer.destination.en)
     }
 
     @Test
@@ -122,7 +124,8 @@ class ShortestPathTest {
         assertEquals(listOf("X", "D", "C", "B", "A"), stations)
 
         val firstTransfer = result.filterIsInstance<PathStep.Transfer>().first()
-        assertTrue(firstTransfer.en.contains("Line 1"))
+        assertEquals(1, firstTransfer.line)
+        assertEquals("Tajrish", firstTransfer.destination.en)
     }
 
     @Test
