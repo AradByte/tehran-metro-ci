@@ -150,6 +150,50 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
+      # A device build needs the iosArm64 framework and the iphoneos SDK, which
+      # the simulator builds never exercise. Signing stays off so the IPA can be
+      # re-signed by Sideloadly/AltStore against the tester's own Apple ID.
+      - name: Build unsigned device IPA
+        env:
+          BALE_BOT_TOKEN: ${{ secrets.BALE_BOT_TOKEN }}
+          BALE_CHAT_ID: ${{ secrets.BALE_CHAT_ID }}
+        run: |
+          set -euo pipefail
+
+          xcodebuild \
+            -project iosApp/iosApp.xcodeproj \
+            -scheme iosApp \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/ios-device-derived-data" \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+          APP="$RUNNER_TEMP/ios-device-derived-data/Build/Products/Release-iphoneos/Tehran Metro.app"
+          test -d "$APP"
+          test -d "$APP/compose-resources"
+          lipo -info "$APP/Tehran Metro"
+
+          rm -rf "$RUNNER_TEMP/ipa"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+
+          cd "$RUNNER_TEMP/ipa"
+          zip -qry tehran-metro-unsigned.ipa Payload
+
+          unzip -l tehran-metro-unsigned.ipa | head -n 6
+          du -h tehran-metro-unsigned.ipa
+
+      - name: Upload unsigned device IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: tehran-metro-unsigned-ipa
+          path: ${{ runner.temp }}/ipa/tehran-metro-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload smoke test screenshots
         if: always()
         uses: actions/upload-artifact@v4
