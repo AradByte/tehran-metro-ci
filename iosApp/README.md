@@ -22,7 +22,7 @@ iosApp/
 | Android | iOS |
 | --- | --- |
 | `MainActivity` + `TehroApp()` | `ComposeUIViewController { TehroApp() }` in `MainViewController.kt`, pinned to `LayoutDirection.Ltr` to match `android:supportsRtl="false"` |
-| `AndroidApp` starts Koin | `iOSApp.init` calls `initKoinIos()` before Compose is created |
+| `AndroidApp` starts Koin | `iOSApp.init` calls `doInitKoinIos()` before Compose is created |
 | DataStore settings | `NSUserDefaultsSettings` exposed as `FlowSettings` |
 | `AndroidSqliteDriver` | `NativeSqliteDriver` (`tehro.db`, foreign keys on) |
 | OSMDroid map | `WKWebView` + bundled Leaflet/OSM page (`shared/src/commonMain/composeResources/files/map`) |
@@ -194,8 +194,8 @@ Check network access to `tile.openstreetmap.org` and the WebKit console in Safar
 page usually means a missing `compose-resources` folder in the app bundle.
 
 **App crashes at launch with "KoinApplication has already been started"**
-`initKoinIos()` is idempotent, but do not call the shared `initKoin()` from Swift as
-well. The Swift entry point must call `IosKoinKt.initKoinIos()` only.
+`doInitKoinIos()` is idempotent, but do not call the shared `initKoin()` from Swift as
+well. The Swift entry point must call `IosKoinKt.doInitKoinIos()` only.
 
 **Location never arrives in the simulator**
 Set a location in Xcode (`Features > Location > Custom Location`, e.g.
