@@ -4,7 +4,7 @@ import com.ma.tehro.common.toFarsiNumber
 import com.ma.tehro.domain.common.GeoPoint
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlin.math.round
+import kotlin.math.roundToInt
 
 @Serializable
 data class Station(
@@ -43,8 +43,7 @@ data class NearbyBus(
         get() = if (distanceMeters < 1000) {
             distanceMeters.toInt().toFarsiNumber()
         } else {
-            val km = round((distanceMeters / 1000) * 10) / 10
-            km.toString().toFarsiNumber()
+            roundedKilometers.toString().toFarsiNumber()
         }
 
     val distanceUnit: String
@@ -54,7 +53,10 @@ data class NearbyBus(
         get() = "$distanceNumber $distanceUnit"
 
     val formattedDistanceEn: String
-        get() = if (distanceMeters < 1000) "${distanceMeters.toInt()} m" else "${round((distanceMeters / 1000) * 10) / 10} km"
+        get() = if (distanceMeters < 1000) "${distanceMeters.toInt()} m" else "$roundedKilometers km"
+
+    private val roundedKilometers: Double
+        get() = (distanceMeters / 100).roundToInt() / 10.0
 }
 
 @Serializable
