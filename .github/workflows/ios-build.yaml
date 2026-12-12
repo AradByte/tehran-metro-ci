@@ -18,7 +18,7 @@ jobs:
   build-ios:
     name: Build & test iOS
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 75
 
     steps:
       - name: Checkout Code
@@ -150,9 +150,59 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
-      # A device build needs the iosArm64 framework and the iphoneos SDK, which
-      # the simulator builds never exercise. Signing stays off so the IPA can be
-      # re-signed by Sideloadly/AltStore against the tester's own Apple ID.
+      - name: Upload smoke test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-smoke-screenshots
+          path: ${{ runner.temp }}/smoke-*.png
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: tehran-metro-ios-simulator
+          path: ${{ runner.temp }}/ios-derived-data/Build/Products/Release-iphonesimulator/Tehran Metro.app
+          if-no-files-found: error
+          retention-days: 14
+
+  # A device build needs the iosArm64 framework and the iphoneos SDK, which the
+  # simulator job never exercises, and a cold Release compile does not fit in
+  # that job's 60-minute budget on top of the tests and two simulator builds.
+  # Signing stays off so the IPA can be re-signed by Sideloadly/AltStore against
+  # the tester's own Apple ID.
+  build-ipa:
+    name: Build unsigned device IPA
+    runs-on: macos-26
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Select Xcode 26.4.1
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.4.1.app
+          xcodebuild -version
+
+      - name: Cache Kotlin/Native toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'shared/build.gradle.kts') }}
+          restore-keys: |
+            konan-${{ runner.os }}-
+
       - name: Build unsigned device IPA
         env:
           BALE_BOT_TOKEN: ${{ secrets.BALE_BOT_TOKEN }}
@@ -191,22 +241,5 @@ jobs:
         with:
           name: tehran-metro-unsigned-ipa
           path: ${{ runner.temp }}/ipa/tehran-metro-unsigned.ipa
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload smoke test screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ios-smoke-screenshots
-          path: ${{ runner.temp }}/smoke-*.png
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Upload simulator app
-        uses: actions/upload-artifact@v4
-        with:
-          name: tehran-metro-ios-simulator
-          path: ${{ runner.temp }}/ios-derived-data/Build/Products/Release-iphonesimulator/Tehran Metro.app
           if-no-files-found: error
           retention-days: 14
