@@ -51,19 +51,33 @@ fun FloatingToolbarContainer(
                     style = Stroke(width = stroke),
                 )
             }
-
-        HorizontalFloatingToolbar(
-            expanded = true,
-            floatingActionButton = fab,
-            modifier = glassModifier,
-            colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
-                toolbarContainerColor = glassTint.copy(alpha = 0.14f),
-                toolbarContentColor = glassTint,
-            ),
-            expandedShadowElevation = 18.dp,
-            content = content,
-            scrollBehavior = scrollBehavior,
+        val glassColors = FloatingToolbarDefaults.standardFloatingToolbarColors(
+            toolbarContainerColor = glassTint.copy(alpha = 0.14f),
+            toolbarContentColor = glassTint,
         )
+
+        // The expressive toolbar has two overloads; the one with a FAB does not
+        // accept a nullable slot, so only pass it when the screen provides one.
+        if (fab != null) {
+            HorizontalFloatingToolbar(
+                expanded = true,
+                floatingActionButton = fab,
+                modifier = glassModifier,
+                colors = glassColors,
+                expandedShadowElevation = 18.dp,
+                content = content,
+                scrollBehavior = scrollBehavior,
+            )
+        } else {
+            HorizontalFloatingToolbar(
+                expanded = true,
+                modifier = glassModifier,
+                colors = glassColors,
+                expandedShadowElevation = 18.dp,
+                content = content,
+                scrollBehavior = scrollBehavior,
+            )
+        }
         return
     }
 

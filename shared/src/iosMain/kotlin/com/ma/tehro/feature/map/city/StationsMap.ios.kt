@@ -99,7 +99,7 @@ private class MapController(
     private val centerPin = UIImageView(
         UIImage.systemImageNamed("mappin.circle.fill")
     ).apply {
-        tintColor = UIColor.systemRedColor
+        tintColor = colorOf(0xFF3B30)
         contentMode = UIViewContentMode.UIViewContentModeCenter
         translatesAutoresizingMaskIntoConstraints = false
         hidden = true
@@ -207,7 +207,7 @@ private class MapDelegate(
             markerTintColor = station.lines.firstOrNull()
                 ?.let { LINE_COLORS[it] }
                 ?.let { colorOf(it) }
-                ?: UIColor.systemGrayColor
+                ?: colorOf(0x8E8E93)
             glyphText = station.lines
                 .takeIf { it.isNotEmpty() }
                 ?.joinToString("·") { it.toFarsiNumber() }
