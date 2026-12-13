@@ -1,6 +1,7 @@
 import SwiftUI
 import MapKit
 import CoreLocation
+import shared
 
 final class StationAnnotation: MKPointAnnotation {
     let station: StationUi

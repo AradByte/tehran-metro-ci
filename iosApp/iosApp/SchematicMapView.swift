@@ -1,4 +1,5 @@
 import SwiftUI
+import shared
 
 struct SchematicMapView: View {
     @EnvironmentObject private var store: MetroStore

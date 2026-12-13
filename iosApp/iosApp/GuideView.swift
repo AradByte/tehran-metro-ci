@@ -1,4 +1,5 @@
 import SwiftUI
+import shared
 
 struct GuideView: View {
     @EnvironmentObject private var store: MetroStore

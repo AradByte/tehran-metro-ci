@@ -1,4 +1,5 @@
 import SwiftUI
+import shared
 
 struct StationSearchView: View {
     @EnvironmentObject private var store: MetroStore

@@ -1,4 +1,5 @@
 import SwiftUI
+import shared
 
 struct LinesView: View {
     @EnvironmentObject private var store: MetroStore

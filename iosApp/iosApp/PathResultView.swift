@@ -1,4 +1,5 @@
 import SwiftUI
+import shared
 
 struct PathResultView: View {
     @EnvironmentObject private var store: MetroStore

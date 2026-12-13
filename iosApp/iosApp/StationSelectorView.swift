@@ -1,4 +1,5 @@
 import SwiftUI
+import shared
 
 struct PathRequest: Identifiable {
     let id = UUID()
