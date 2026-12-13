@@ -72,11 +72,12 @@ fun TehroNavigation(
     navController: NavHostController,
     locationPermissionHandler: LocationPermissionHandler,
     modifier: Modifier = Modifier,
-    preferencesViewModel: PreferencesViewModel
+    preferencesViewModel: PreferencesViewModel,
+    startOnMap: Boolean = false,
 ) {
     NavHost(
         navController = navController,
-        startDestination = LinesScreen,
+        startDestination = if (startOnMap) MapScreen() else LinesScreen,
         modifier = modifier
     ) {
         baseComposable<LinesScreen> {

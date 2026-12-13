@@ -1,11 +1,15 @@
 package com.ma.tehro.common.ui.theme
 
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import com.ma.tehro.common.isIosUi
 import com.ma.tehro.domain.common.Theme
 
 private val BlueColorScheme = darkColorScheme(
@@ -59,15 +63,28 @@ val Themes = listOf(
     Theme("اقیانوس", OceanColorScheme)
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TehroTheme(
     colorScheme: ColorScheme = BlueColorScheme,
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = AppTypography,
-        shapes = AppShapes,
-        content = content
-    )
+    val theme: @Composable () -> Unit = {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = AppTypography,
+            shapes = AppShapes,
+            content = content
+        )
+    }
+
+    // Material's ripple is the loudest Android signature in a shared Compose UI.
+    // iOS surfaces supply their own touch-down feedback (see iosPressable) instead.
+    if (isIosUi) {
+        CompositionLocalProvider(LocalRippleConfiguration provides null) {
+            theme()
+        }
+    } else {
+        theme()
+    }
 }

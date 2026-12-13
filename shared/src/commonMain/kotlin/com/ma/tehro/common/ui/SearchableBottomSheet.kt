@@ -23,6 +23,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.ma.tehro.common.isIosUi
+import com.ma.tehro.common.ui.ios.IosContinuousCornerShape
+import com.ma.tehro.common.ui.ios.iosPressable
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,8 +55,16 @@ fun <T> SearchableBottomSheet(
             onSearchQueryChanged("")
         },
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = if (isIosUi) {
+            MaterialTheme.colorScheme.background
+        } else {
+            MaterialTheme.colorScheme.primaryContainer
+        },
+        shape = if (isIosUi) {
+            IosContinuousCornerShape(38.dp)
+        } else {
+            RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+        },
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -62,8 +73,8 @@ fun <T> SearchableBottomSheet(
                 contentAlignment = Alignment.Center
             ) {
                 HorizontalDivider(
-                    modifier = Modifier.fillMaxWidth(0.3f),
-                    thickness = 3.dp,
+                    modifier = Modifier.fillMaxWidth(if (isIosUi) 0.11f else 0.3f),
+                    thickness = if (isIosUi) 5.dp else 3.dp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                 )
             }
@@ -89,7 +100,9 @@ fun <T> SearchableBottomSheet(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .drawVerticalScrollbar(listState)
+                    .then(
+                        if (isIosUi) Modifier else Modifier.drawVerticalScrollbar(listState)
+                    )
                     .zIndex(0f)
             ) {
                 items(
@@ -97,24 +110,32 @@ fun <T> SearchableBottomSheet(
                     key = { itemKey(it) }
                 ) { item ->
                     Column {
+                        val select = {
+                            keyboardController?.hide()
+                            onItemSelected(item)
+                            onDismiss()
+                            onSearchQueryChanged("")
+                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    keyboardController?.hide()
-                                    onItemSelected(item)
-                                    onDismiss()
-                                    onSearchQueryChanged("")
-                                }
+                                .then(
+                                    if (isIosUi) {
+                                        Modifier.iosPressable(pressedScale = 1f, onClick = select)
+                                    } else {
+                                        Modifier.clickable { select() }
+                                    }
+                                )
                                 .padding(
                                     horizontal = 16.dp,
-                                    vertical = 16.dp
+                                    vertical = if (isIosUi) 15.dp else 16.dp
                                 )
                         ) {
                             itemContent(item)
                         }
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 16.dp),
+                            thickness = if (isIosUi) 0.5.dp else 1.dp,
                             color = dividerColor
                         )
                     }

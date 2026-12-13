@@ -1,16 +1,22 @@
 package com.ma.tehro.feature.map.city.components
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ma.tehro.common.isIosUi
 import com.ma.tehro.common.ui.BilingualText
+import com.ma.tehro.common.ui.ios.IosContinuousCornerShape
 import com.ma.tehro.domain.line.Station
 import com.ma.tehro.domain.path.Nearby
 import com.ma.tehro.feature.shortestpath.selection.NearbySearchState
@@ -33,14 +39,39 @@ fun NearbyStationsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        shape = RoundedCornerShape(
-            topStart = 24.dp,
-            topEnd = 24.dp,
-            bottomStart = 0.dp,
-            bottomEnd = 0.dp
-        ),
-        dragHandle = {},
+        containerColor = if (isIosUi) {
+            MaterialTheme.colorScheme.background
+        } else {
+            MaterialTheme.colorScheme.primaryContainer
+        },
+        shape = if (isIosUi) {
+            IosContinuousCornerShape(38.dp)
+        } else {
+            RoundedCornerShape(
+                topStart = 24.dp,
+                topEnd = 24.dp,
+                bottomStart = 0.dp,
+                bottomEnd = 0.dp
+            )
+        },
+        dragHandle = if (isIosUi) {
+            {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    HorizontalDivider(
+                        modifier = Modifier.fillMaxWidth(0.11f),
+                        thickness = 5.dp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                    )
+                }
+            }
+        } else {
+            {}
+        },
         modifier = Modifier.fillMaxWidth()
     ) {
         NearbyList(

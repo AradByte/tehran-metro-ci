@@ -33,7 +33,7 @@ import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-fun TehroApp() {
+fun TehroApp(startOnMap: Boolean = false) {
     val preferencesViewModel: PreferencesViewModel = koinViewModel()
     val currentTheme by preferencesViewModel.currentTheme.collectAsStateWithLifecycle()
 
@@ -108,7 +108,8 @@ fun TehroApp() {
                 TehroNavigation(
                     navController = navController,
                     locationPermissionHandler = locationPermissionHandler,
-                    preferencesViewModel = preferencesViewModel
+                    preferencesViewModel = preferencesViewModel,
+                    startOnMap = startOnMap
                 )
             }
         }

@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import com.ma.tehro.common.isIosUi
 import com.ma.tehro.domain.common.BilingualName
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
@@ -59,7 +60,8 @@ fun DraggableTabRow(
 
     val selectedTabIndex = remember { derivedStateOf { pagerState.currentPage } }
     val coroutineScope = rememberCoroutineScope()
-    val indication: Indication = LocalIndication.current
+    // iOS has no ripple; the pager still animates, and the selected label carries state.
+    val indication: Indication? = if (isIosUi) null else LocalIndication.current
 
     Column(
         modifier = modifier,

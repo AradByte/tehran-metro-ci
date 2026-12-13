@@ -28,10 +28,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.ma.tehro.common.LineEndpoints
 import com.ma.tehro.common.getLineColorByNumber
 import com.ma.tehro.common.getWindowHeight
+import com.ma.tehro.common.isIosUi
 import com.ma.tehro.common.ui.Appbar
 import com.ma.tehro.common.ui.ExtendableFab
 import com.ma.tehro.feature.line.components.BranchSelectionDialog
@@ -76,6 +78,7 @@ fun Lines(
 
     ModalNavigationDrawer(
         drawerState = drawerState,
+        scrimColor = Color.Black.copy(alpha = if (isIosUi) 0.24f else 0.32f),
         drawerContent = {
             DrawerContent(
                 onCityMapClick = {

@@ -1,15 +1,20 @@
 package com.ma.tehro.feature.shortestpath.selection.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,7 +34,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ma.tehro.common.isIosUi
 import com.ma.tehro.common.ui.BilingualText
+import com.ma.tehro.common.ui.ios.IosContinuousCornerShape
+import com.ma.tehro.common.ui.ios.iosPressable
 import com.ma.tehro.common.ui.timelineview.TimelineView
 import com.ma.tehro.common.ui.timelineview.TimelineView.SingleNode
 import com.ma.tehro.domain.common.BilingualName
@@ -43,6 +51,89 @@ fun StationTextField(
     onClick: () -> Unit
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
+
+    if (isIosUi) {
+        // iOS renders the "where from / where to" rows as inset list cells rather than
+        // an outlined Material field: an opaque rounded card, no floating label, and a
+        // disclosure chevron. The timeline node stays, it is the app's identity.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(74.dp)
+                .clip(IosContinuousCornerShape(24.dp))
+                .background(Color.White)
+                .border(
+                    width = 0.5.dp,
+                    color = Color.Black.copy(alpha = 0.08f),
+                    shape = IosContinuousCornerShape(24.dp),
+                )
+                .iosPressable(pressedScale = 1f, onClick = onClick)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SingleNode(
+                    nodeColor = nodeColor,
+                    lineColor = nodeColor,
+                    nodeType = if (isFrom) TimelineView.NodeType.FIRST else TimelineView.NodeType.LAST,
+                    nodeSize = 20f,
+                    isChecked = true,
+                    lineWidth = 6.0f,
+                    isDashed = true,
+                    scale = nodeScale
+                )
+                Spacer(Modifier.width(8.dp))
+                BilingualText(
+                    fa = if (isFrom) "مبدا" else "مقصد",
+                    en = if (isFrom) "FROM" else "TO",
+                    style = MaterialTheme.typography.labelSmall,
+                    enSize = 9.5.sp,
+                    enAlpha = .6f,
+                    spaceBetween = (-4).dp,
+                    textAlign = TextAlign.Center,
+                    textColor = Color.Black.copy(alpha = 0.7f)
+                )
+            }
+
+            Spacer(Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = selectedStation?.fa ?: "انتخاب ایستگاه",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontSize = 17.sp,
+                    fontWeight = if (selectedStation == null) FontWeight.Normal else FontWeight.W500,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (selectedStation == null) {
+                        Color.Black.copy(alpha = 0.32f)
+                    } else {
+                        Color.Black
+                    },
+                )
+                if (selectedStation != null) {
+                    Text(
+                        text = selectedStation.en.uppercase(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        fontSize = 11.sp,
+                        color = Color.Black.copy(alpha = .9f),
+                    )
+                }
+            }
+
+            Spacer(Modifier.width(8.dp))
+
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = Color.Black.copy(alpha = 0.28f),
+                modifier = Modifier.width(20.dp),
+            )
+        }
+        return
+    }
 
     Box(modifier = Modifier.fillMaxWidth()) {
         OutlinedTextField(

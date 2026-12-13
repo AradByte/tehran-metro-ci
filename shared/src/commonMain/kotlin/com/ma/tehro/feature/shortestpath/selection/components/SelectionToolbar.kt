@@ -6,7 +6,6 @@ import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -14,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.ma.tehro.common.ui.FloatingToolbarContainer
 import com.ma.tehro.common.ui.ToolbarIconButton
+import com.ma.tehro.common.ui.ios.TehroFab
 import com.ma.thero.resources.Res
 import com.ma.thero.resources.route
 import org.jetbrains.compose.resources.painterResource
@@ -56,11 +56,11 @@ fun SelectionToolbar(
             )
         },
         fab = {
-            FloatingActionButton(
+            TehroFab(
                 onClick = onFindPathClick,
-                containerColor = MaterialTheme.colorScheme.primary,
+                tint = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(56.dp)
+                size = 56.dp,
             ) {
                 Icon(
                     painter = painterResource(Res.drawable.route),

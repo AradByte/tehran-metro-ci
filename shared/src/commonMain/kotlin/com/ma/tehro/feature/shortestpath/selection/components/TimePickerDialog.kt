@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.Color.Companion.Red
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.ma.tehro.common.isIosUi
+import com.ma.tehro.common.ui.ios.IosContinuousCornerShape
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -44,8 +46,14 @@ fun TimePickerDialog(
     ) {
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer)
+                .clip(
+                    if (isIosUi) IosContinuousCornerShape(28.dp)
+                    else RoundedCornerShape(16.dp)
+                )
+                .background(
+                    if (isIosUi) MaterialTheme.colorScheme.background
+                    else MaterialTheme.colorScheme.primaryContainer
+                )
                 .padding(16.dp)
         ) {
             Column(

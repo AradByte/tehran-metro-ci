@@ -108,11 +108,12 @@ jobs:
             fi
           }
 
-          # First launch: Koin start, fresh SQLite schema creation, Compose frame.
-          xcrun simctl launch "$DEVICE" com.ma.tehro
+          # First launch opens the map directly, which exercises MapKit, the station
+          # JSON through Compose resources, and the Compose frame.
+          xcrun simctl launch "$DEVICE" com.ma.tehro -StartOnMap YES
           sleep 25
-          assert_alive 25 launch
-          xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/smoke-launch.png"
+          assert_alive 25 map
+          xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/smoke-map.png"
 
           # SQLDelight creates its driver lazily when the first screen needs the
           # database, so this is evidence rather than a hard requirement.
@@ -125,15 +126,14 @@ jobs:
             find "$DATA" -maxdepth 4 -type d | head -n 40 || true
           fi
 
-          # Second launch: an existing database goes through schema validation
-          # and WAL recovery instead of creation, which is a different code path.
+          # Second launch returns to the normal entry point and reuses the database.
           xcrun simctl terminate "$DEVICE" com.ma.tehro
           xcrun simctl launch "$DEVICE" com.ma.tehro
           sleep 15
-          assert_alive 15 relaunch
-          xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/smoke-relaunch.png"
+          assert_alive 15 launch
+          xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/smoke-launch.png"
 
-          echo "App survived launch and relaunch"
+          echo "App survived map launch and normal relaunch"
 
       - name: Build release app for simulator
         env:

@@ -1,5 +1,6 @@
 package com.ma.tehro.feature.line.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Indication
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -31,7 +32,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ma.tehro.common.LineEndpoints
 import com.ma.tehro.common.getLineColorByNumber
+import com.ma.tehro.common.isIosUi
 import com.ma.tehro.common.ui.BilingualText
+import com.ma.tehro.common.ui.ios.IosContinuousCornerShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,8 +60,24 @@ fun BranchSelectionDialog(
             .padding(horizontal = 16.dp)
     ) {
         Surface(
-            shape = RoundedCornerShape(32.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
+            shape = if (isIosUi) {
+                IosContinuousCornerShape(28.dp)
+            } else {
+                RoundedCornerShape(32.dp)
+            },
+            color = if (isIosUi) {
+                MaterialTheme.colorScheme.background
+            } else {
+                MaterialTheme.colorScheme.primaryContainer
+            },
+            border = if (isIosUi) {
+                BorderStroke(
+                    0.7.dp,
+                    MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f)
+                )
+            } else {
+                null
+            },
             modifier = Modifier.fillMaxWidth(),
             shadowElevation = 10.dp
         ) {
@@ -123,7 +142,10 @@ private fun PathSelectionItem(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(36.dp))
+            .clip(
+                if (isIosUi) IosContinuousCornerShape(36.dp)
+                else RoundedCornerShape(36.dp)
+            )
             .background(backgroundColor)
             .clickable(
                 interactionSource = interactionSource,

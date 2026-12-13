@@ -1,56 +1,57 @@
 @file:OptIn(
     ExperimentalForeignApi::class,
-    ExperimentalComposeUiApi::class,
-    ExperimentalResourceApi::class
+    ExperimentalComposeUiApi::class
 )
 
 package com.ma.tehro.feature.map.city
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.UIKitInteropInteractionMode
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
-import com.ma.tehro.shared.BuildKonfig
-import com.ma.thero.resources.Res
+import com.ma.tehro.common.toFarsiNumber
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
-import org.jetbrains.compose.resources.ExperimentalResourceApi
+import kotlinx.cinterop.useContents
 import platform.CoreGraphics.CGRectMake
-import platform.Foundation.NSNumber
-import platform.Foundation.NSURL
-import platform.UIKit.UIScrollViewContentInsetAdjustmentBehavior
-import platform.WebKit.WKScriptMessage
-import platform.WebKit.WKScriptMessageHandlerProtocol
-import platform.WebKit.WKUserContentController
-import platform.WebKit.WKWebView
-import platform.WebKit.WKWebViewConfiguration
+import platform.CoreLocation.CLLocationCoordinate2DMake
+import platform.MapKit.MKAnnotationProtocol
+import platform.MapKit.MKAnnotationView
+import platform.MapKit.MKCoordinateRegionMakeWithDistance
+import platform.MapKit.MKMapView
+import platform.MapKit.MKMapViewDelegateProtocol
+import platform.MapKit.MKMarkerAnnotationView
+import platform.MapKit.MKPointAnnotation
+import platform.UIKit.NSLayoutConstraint
+import platform.UIKit.UIColor
+import platform.UIKit.UIImage
+import platform.UIKit.UIImageView
+import platform.UIKit.UIViewContentMode
 import platform.darwin.NSObject
 
-@Serializable
-private data class MapStationPayload(
-    val lat: Double,
-    val lon: Double,
-    val fa: String,
-    val en: String,
-    val lines: List<Int>
+private const val TEHRAN_LAT = 35.6892
+private const val TEHRAN_LON = 51.3890
+
+/** Matches the line palette used by the Android marker drawable. */
+private val LINE_COLORS = mapOf(
+    1 to 0xD3443F,
+    2 to 0x2D69A8,
+    3 to 0x4EABCD,
+    4 to 0xF0A634,
+    5 to 0x49977C,
+    6 to 0xE8629F,
+    7 to 0x994CA1,
 )
 
+/**
+ * Native MapKit implementation. Apple renders the tiles, annotations and callouts,
+ * so the map follows the system look (including Liquid Glass controls on iOS 26)
+ * and needs no web view, JavaScript bridge or bundled tile page.
+ */
 @Composable
 actual fun StationsMap(
     modifier: Modifier,
@@ -58,204 +59,198 @@ actual fun StationsMap(
     isSelection: Boolean,
     onMarkerCenterChanged: ((Double, Double) -> Unit)?,
 ) {
-    val uriHandler = LocalUriHandler.current
     val centerCallback = rememberUpdatedState(onMarkerCenterChanged)
-
     val controller = remember {
-        MapWebController { latitude, longitude ->
+        MapController { latitude, longitude ->
             centerCallback.value?.invoke(latitude, longitude)
         }
     }
 
-    val stationsJson = remember(viewState.stations) {
-        Json.encodeToString(
-            viewState.stations.map { station ->
-                MapStationPayload(
-                    lat = station.lat,
-                    lon = station.lon,
-                    fa = station.name.fa,
-                    en = station.name.en,
-                    lines = station.lines
-                )
-            }
-        )
-    }
+    // The center pin is visible while picking a point and whenever a location
+    // has been resolved, which is when the map is centred on the user.
     val pinVisible = isSelection || viewState.myLocationLat != null
     val location = viewState.myLocationLat?.let { latitude ->
         viewState.myLocationLon?.let { longitude -> latitude to longitude }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        UIKitView(
-            factory = { controller.webView },
-            modifier = Modifier.fillMaxSize(),
-            update = { controller.update(stationsJson, pinVisible, location, viewState.isLocating) },
-            onRelease = { controller.release() },
-            properties = UIKitInteropProperties(
-                interactionMode = UIKitInteropInteractionMode.NonCooperative
+    UIKitView(
+        factory = { controller.mapView },
+        modifier = modifier.fillMaxSize(),
+        update = {
+            controller.update(
+                stations = viewState.stations,
+                pinVisible = pinVisible,
+                location = location,
+                isLocating = viewState.isLocating,
             )
+        },
+        onRelease = { controller.release() },
+        properties = UIKitInteropProperties(
+            interactionMode = UIKitInteropInteractionMode.NonCooperative
         )
-
-        Text(
-            text = "© OpenStreetMap contributors",
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .clickable { uriHandler.openUri("https://www.openstreetmap.org/copyright") }
-                .padding(horizontal = 4.dp, vertical = 2.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.Black.copy(alpha = 0.6f)
-        )
-    }
+    )
 }
 
-/**
- * Owns the WKWebView and keeps the Leaflet page in sync with Compose state.
- *
- * The map is loaded from Compose resources, so it works offline. Leaflet talks back
- * to Kotlin only for the viewport center and a one-time "ready" signal.
- */
-private class MapWebController(
-    onCenterChanged: (Double, Double) -> Unit
+private class MapController(
+    onCenterChanged: (Double, Double) -> Unit,
 ) {
-    val webView: WKWebView
+    val mapView: MKMapView
 
-    private var ready = false
-    private var stationsJson: String? = null
-    private var pinVisible: Boolean? = null
-    private var location: Pair<Double, Double>? = null
+    private val centerPin = UIImageView(
+        UIImage.systemImageNamed("mappin.circle.fill")
+    ).apply {
+        tintColor = UIColor.systemRedColor
+        contentMode = UIViewContentMode.UIViewContentModeCenter
+        translatesAutoresizingMaskIntoConstraints = false
+        hidden = true
+    }
 
-    private var appliedStations: String? = null
-    private var appliedPin: Boolean? = null
+    private var appliedStations: List<StationMarker>? = null
     private var appliedLocation: Pair<Double, Double>? = null
     private var wasLocating = false
+    private var pinVisible = false
+
+    private val delegate = MapDelegate(
+        onCenterChanged = onCenterChanged,
+    )
 
     init {
-        val configuration = WKWebViewConfiguration()
-        configuration.applicationNameForUserAgent =
-            "TehranMetro/${BuildKonfig.VERSION_NAME} (com.ma.tehro)"
-        val contentController = WKUserContentController()
-        contentController.addScriptMessageHandler(
-            MapScriptMessageHandler(
-                onCenterChanged = onCenterChanged,
-                onReady = {
-                    ready = true
-                    pushAll()
-                }
-            ),
-            "map"
-        )
-        configuration.userContentController = contentController
+        mapView = MKMapView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)).apply {
+            delegate = this@MapController.delegate
+            pitchEnabled = false
+            showsCompass = true
+            setRegion(
+                MKCoordinateRegionMakeWithDistance(
+                    CLLocationCoordinate2DMake(TEHRAN_LAT, TEHRAN_LON),
+                    12_000.0,
+                    12_000.0,
+                ),
+                animated = false,
+            )
+        }
 
-        webView = WKWebView(
-            frame = CGRectMake(0.0, 0.0, 0.0, 0.0),
-            configuration = configuration
+        mapView.addSubview(centerPin)
+        NSLayoutConstraint.activateConstraints(
+            listOf(
+                centerPin.centerXAnchor.constraintEqualToAnchor(mapView.centerXAnchor),
+                centerPin.bottomAnchor.constraintEqualToAnchor(mapView.centerYAnchor),
+                centerPin.widthAnchor.constraintEqualToConstant(40.0),
+                centerPin.heightAnchor.constraintEqualToConstant(40.0),
+            )
         )
-        // Compose already insets the interop view, so WebKit must not apply the
-        // safe area a second time.
-        webView.scrollView.contentInsetAdjustmentBehavior =
-            UIScrollViewContentInsetAdjustmentBehavior.UIScrollViewContentInsetAdjustmentNever
-
-        loadPage()
     }
 
     fun update(
-        stations: String,
-        pin: Boolean,
+        stations: List<StationMarker>,
+        pinVisible: Boolean,
         location: Pair<Double, Double>?,
-        isLocating: Boolean
+        isLocating: Boolean,
     ) {
-        stationsJson = stations
-        pinVisible = pin
-        this.location = location
+        // The list itself is stable in the view model, so identity is enough and
+        // re-adding every annotation on each recomposition is avoided.
+        if (appliedStations !== stations) {
+            appliedStations = stations
+            mapView.removeAnnotations(
+                mapView.annotations.mapNotNull { it as? MKAnnotationProtocol }
+            )
+            mapView.addAnnotations(stations.map { StationAnnotation(it) })
+        }
 
-        if (ready) {
-            if (appliedStations != stations) {
-                appliedStations = stations
-                evaluate("window.tehroMap.setStations($stations);")
-            }
-            if (appliedPin != pin) {
-                appliedPin = pin
-                evaluate("window.tehroMap.setCenterPin($pin);")
-            }
+        if (this.pinVisible != pinVisible) {
+            this.pinVisible = pinVisible
+            centerPin.hidden = !pinVisible
+        }
 
-            // Center on a freshly resolved location, and re-center when the user
-            // taps "locate" again without the coordinates having changed.
-            val shouldCenter = location != null &&
-                (appliedLocation != location || (wasLocating && !isLocating))
-            if (shouldCenter) {
-                appliedLocation = location
-                evaluate("window.tehroMap.moveTo(${location.first}, ${location.second}, 15);")
-            }
+        // Centre on a freshly resolved location, and again when the user taps
+        // "locate" without the coordinates having changed.
+        val shouldCenter = location != null &&
+            (appliedLocation != location || (wasLocating && !isLocating))
+        if (shouldCenter) {
+            appliedLocation = location
+            mapView.setRegion(
+                MKCoordinateRegionMakeWithDistance(
+                    CLLocationCoordinate2DMake(location.first, location.second),
+                    1_800.0,
+                    1_800.0,
+                ),
+                animated = true,
+            )
         }
 
         wasLocating = isLocating
     }
 
     fun release() {
-        ready = false
-        webView.stopLoading()
-        webView.configuration.userContentController.removeScriptMessageHandlerForName("map")
-    }
-
-    private fun loadPage() {
-        val url = NSURL.URLWithString(Res.getUri("files/map/map.html")) ?: return
-        val directory = url.URLByDeletingLastPathComponent ?: return
-        webView.loadFileURL(url, directory)
-    }
-
-    private fun pushAll() {
-        if (!ready) return
-
-        stationsJson?.let { stations ->
-            appliedStations = stations
-            evaluate("window.tehroMap.setStations($stations);")
-        }
-        pinVisible?.let { pin ->
-            appliedPin = pin
-            evaluate("window.tehroMap.setCenterPin($pin);")
-        }
-        location?.let { target ->
-            if (appliedLocation != target) {
-                appliedLocation = target
-                evaluate("window.tehroMap.moveTo(${target.first}, ${target.second}, 15);")
-            }
-        }
-    }
-
-    private fun evaluate(script: String) {
-        webView.evaluateJavaScript(script, null)
+        mapView.delegate = null
+        mapView.removeAnnotations(
+            mapView.annotations.mapNotNull { it as? MKAnnotationProtocol }
+        )
     }
 }
 
-private class MapScriptMessageHandler(
+private class MapDelegate(
     private val onCenterChanged: (Double, Double) -> Unit,
-    private val onReady: () -> Unit
-) : NSObject(), WKScriptMessageHandlerProtocol {
+) : NSObject(), MKMapViewDelegateProtocol {
 
-    override fun userContentController(
-        userContentController: WKUserContentController,
-        didReceiveScriptMessage: WKScriptMessage
-    ) {
-        val body = didReceiveScriptMessage.body as? Map<*, *> ?: return
-        when (body["type"] as? String) {
-            "center" -> {
-                val latitude = body["lat"].asDoubleOrNull() ?: return
-                val longitude = body["lng"].asDoubleOrNull() ?: return
-                onCenterChanged(latitude, longitude)
-            }
+    override fun mapView(
+        mapView: MKMapView,
+        viewForAnnotation: MKAnnotationProtocol,
+    ): MKAnnotationView? {
+        val station = viewForAnnotation as? StationAnnotation ?: return null
 
-            "ready" -> onReady()
+        return MKMarkerAnnotationView(
+            viewForAnnotation,
+            "station",
+        ).apply {
+            canShowCallout = true
+            animatesWhenAdded = false
+            markerTintColor = station.lines.firstOrNull()
+                ?.let { LINE_COLORS[it] }
+                ?.let { colorOf(it) }
+                ?: UIColor.systemGrayColor
+            glyphText = station.lines
+                .takeIf { it.isNotEmpty() }
+                ?.joinToString("·") { it.toFarsiNumber() }
+        }
+    }
+
+    override fun mapView(mapView: MKMapView, regionDidChangeAnimated: Boolean) {
+        mapView.centerCoordinate.useContents {
+            onCenterChanged(latitude, longitude)
         }
     }
 }
 
-private fun Any?.asDoubleOrNull(): Double? = when (this) {
-    is NSNumber -> doubleValue
-    is Double -> this
-    is Float -> toDouble()
-    is Int -> toDouble()
-    is Long -> toDouble()
-    is Short -> toDouble()
-    is Byte -> toDouble()
-    else -> null
+/**
+ * Point annotation carrying the station's line numbers, which the delegate turns
+ * into a native marker tint and glyph.
+ */
+private class StationAnnotation(
+    marker: StationMarker,
+) : MKPointAnnotation() {
+
+    val lines: List<Int> = marker.lines
+
+    init {
+        setCoordinate(CLLocationCoordinate2DMake(marker.lat, marker.lon))
+        setTitle(marker.name.fa)
+        setSubtitle(linesLabel(marker.lines))
+    }
 }
+
+private fun linesLabel(lines: List<Int>): String {
+    if (lines.isEmpty()) return ""
+    val numbers = lines.map { it.toFarsiNumber() }
+    return when (numbers.size) {
+        1 -> "خط ${numbers[0]}"
+        2 -> "خط ${numbers[0]} و ${numbers[1]}"
+        else -> "خط " + numbers.dropLast(1).joinToString("، ") + " و " + numbers.last()
+    }
+}
+
+private fun colorOf(rgb: Int): UIColor = UIColor.colorWithRed(
+    red = ((rgb shr 16) and 0xFF) / 255.0,
+    green = ((rgb shr 8) and 0xFF) / 255.0,
+    blue = (rgb and 0xFF) / 255.0,
+    alpha = 1.0,
+)

@@ -30,9 +30,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.ma.tehro.common.isIosUi
 import com.ma.tehro.common.isoToPersianDate
 import com.ma.tehro.common.toFarsiNumber
 import com.ma.tehro.common.ui.TehroIcon
@@ -50,11 +54,41 @@ fun DrawerContent(
     onMoreClick: () -> Unit,
     onMetroGuideClick: () -> Unit
 ) {
+    val panelColor = if (isIosUi) {
+        MaterialTheme.colorScheme.background
+    } else {
+        MaterialTheme.colorScheme.secondary
+    }
+
     Column(
         modifier = Modifier
-            .fillMaxWidth(.71f)
+            .fillMaxWidth(if (isIosUi) 0.78f else 0.71f)
             .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.secondary)
+            .then(
+                if (isIosUi) {
+                    Modifier.background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                panelColor.copy(alpha = 0.99f),
+                                panelColor.copy(alpha = 0.94f),
+                            )
+                        )
+                    )
+                } else {
+                    Modifier.background(panelColor)
+                }
+            )
+            .drawBehind {
+                if (isIosUi) {
+                    val x = size.width - 0.5.dp.toPx() / 2f
+                    drawLine(
+                        color = panelColor.copy(alpha = 0.12f),
+                        start = Offset(x, 0f),
+                        end = Offset(x, size.height),
+                        strokeWidth = 0.5.dp.toPx(),
+                    )
+                }
+            }
             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
     ) {
         LazyColumn(

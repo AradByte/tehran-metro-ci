@@ -23,6 +23,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ma.tehro.common.isIosUi
+import com.ma.tehro.common.ui.ios.iosPressable
 
 data class MessageAction(
     val name: String,
@@ -68,8 +70,23 @@ fun Message(
 
             if (action != null) {
                 Spacer(modifier = Modifier.height(16.dp))
-                OutlinedButton(onClick = action.action) {
-                    Text(action.name)
+                if (isIosUi) {
+                    // iOS empty states use a plain tinted action, not a bordered button.
+                    Text(
+                        text = action.name,
+                        modifier = Modifier
+                            .iosPressable(onClick = action.action)
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                } else {
+                    OutlinedButton(onClick = action.action) {
+                        Text(action.name)
+                    }
                 }
             }
         }

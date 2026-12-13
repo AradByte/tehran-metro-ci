@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ma.tehro.common.calculateBilingualLineName
+import com.ma.tehro.common.isIosUi
+import com.ma.tehro.common.ui.ios.iosPressable
 
 @Composable
 fun LineItem(
@@ -42,7 +44,13 @@ fun LineItem(
             .fillMaxWidth()
             .height(itemHeight)
             .background(color = lineColor)
-            .clickable { onClick() }
+            .then(
+                if (isIosUi) {
+                    Modifier.iosPressable(pressedScale = 1f, onClick = onClick)
+                } else {
+                    Modifier.clickable { onClick() }
+                }
+            )
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
